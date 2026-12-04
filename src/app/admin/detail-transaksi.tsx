@@ -1,4 +1,3 @@
-
 import React, { useCallback, useState } from 'react';
 
 import {
@@ -184,6 +183,10 @@ export default function AdminTransactionDetailScreen() {
   };
 
   const confirmPayment = () => {
+    if (!transaction || savingPayment) return;
+
+    if (transaction.payment_status === 'Lunas') return;
+
     Alert.alert(
       'Konfirmasi Pembayaran',
       'Pastikan pembayaran tunai atau QRIS sudah diterima dan diverifikasi.',
@@ -208,6 +211,16 @@ export default function AdminTransactionDetailScreen() {
 
   const handleHandover = async () => {
     if (!transaction || processingHandover) return;
+
+    // Pembayaran wajib Lunas sebelum sepeda diserahkan dan
+    // status penyewaan berubah menjadi Sedang Berlangsung.
+    if (transaction.payment_status !== 'Lunas') {
+      Alert.alert(
+        'Pembayaran Belum Lunas',
+        'Selesaikan dan konfirmasi pembayaran terlebih dahulu sebelum melakukan serah terima sepeda.'
+      );
+      return;
+    }
 
     try {
       setProcessingHandover(true);
@@ -237,6 +250,14 @@ export default function AdminTransactionDetailScreen() {
 
   const confirmHandover = () => {
     if (!transaction || processingHandover) return;
+
+    if (transaction.payment_status !== 'Lunas') {
+      Alert.alert(
+        'Pembayaran Belum Lunas',
+        'Konfirmasi pembayaran menjadi Lunas terlebih dahulu sebelum melakukan serah terima sepeda.'
+      );
+      return;
+    }
 
     if (transaction.status !== 'Menunggu Serah Terima') {
       Alert.alert(
@@ -633,37 +654,69 @@ export default function AdminTransactionDetailScreen() {
 
       {transaction.status === 'Menunggu Serah Terima' ? (
         <>
-          {transaction.payment_status === 'Belum Lunas' ? (
-            <TouchableOpacity
-              style={adminUi.button}
-              disabled={savingPayment || processingHandover}
-              onPress={confirmPayment}
-            >
+          <TouchableOpacity
+            style={[
+              styles.paymentCheckbox,
+              transaction.payment_status === 'Lunas' &&
+                styles.paymentCheckboxPaid,
+            ]}
+            activeOpacity={0.8}
+            disabled={
+              savingPayment ||
+              processingHandover ||
+              transaction.payment_status === 'Lunas'
+            }
+            onPress={confirmPayment}
+          >
+            <View style={styles.checkboxContainer}>
               {savingPayment ? (
-                <ActivityIndicator color={COLORS.textPrimary} />
+                <ActivityIndicator
+                  size="small"
+                  color={COLORS.secondaryDark}
+                />
               ) : (
-                <Text style={adminUi.buttonText}>
-                  Konfirmasi Pembayaran Lunas
-                </Text>
+                <Ionicons
+                  name={
+                    transaction.payment_status === 'Lunas'
+                      ? 'checkbox'
+                      : 'square-outline'
+                  }
+                  size={29}
+                  color={
+                    transaction.payment_status === 'Lunas'
+                      ? '#15803D'
+                      : '#94A3B8'
+                  }
+                />
               )}
-            </TouchableOpacity>
-          ) : (
-            <View style={styles.paidNotice}>
-              <Ionicons
-                name="checkmark-circle"
-                size={19}
-                color="#15803D"
-              />
+            </View>
 
-              <Text style={styles.paidNoticeText}>
-                Pembayaran telah dinyatakan Lunas.
+            <View style={styles.paymentCheckboxContent}>
+              <Text style={styles.paymentCheckboxTitle}>
+                Tandai pembayaran Lunas
+              </Text>
+
+              <Text style={styles.paymentCheckboxDescription}>
+                {transaction.payment_status === 'Lunas'
+                  ? 'Pembayaran telah diterima dan dikonfirmasi.'
+                  : 'Pastikan pembayaran tunai atau QRIS sudah diterima sebelum mencentang.'}
               </Text>
             </View>
-          )}
+          </TouchableOpacity>
 
           <TouchableOpacity
-            style={adminUi.button}
-            disabled={processingHandover || savingPayment}
+            style={[
+              adminUi.button,
+              styles.handoverButton,
+              (transaction.payment_status !== 'Lunas' ||
+                processingHandover ||
+                savingPayment) && { opacity: 0.5 },
+            ]}
+            disabled={
+              transaction.payment_status !== 'Lunas' ||
+              processingHandover ||
+              savingPayment
+            }
             onPress={confirmHandover}
           >
             {processingHandover ? (
@@ -684,8 +737,9 @@ export default function AdminTransactionDetailScreen() {
           </TouchableOpacity>
 
           <Text style={styles.helper}>
-            Pastikan sepeda benar-benar telah diserahkan kepada
-            pelanggan. Status pembayaran dikelola secara terpisah.
+            {transaction.payment_status === 'Lunas'
+              ? 'Pastikan sepeda benar-benar telah diserahkan kepada pelanggan.'
+              : 'Serah terima hanya dapat dilakukan setelah pembayaran dikonfirmasi Lunas.'}
           </Text>
         </>
       ) : null}
@@ -1053,20 +1107,47 @@ const styles = StyleSheet.create({
     color: COLORS.secondaryDark,
   },
 
-  paidNotice: {
-    padding: 13,
-    borderRadius: 12,
-    backgroundColor: '#DCFCE7',
+  paymentCheckbox: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    marginBottom: 10,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    paddingVertical: 17,
+    marginTop: 2,
+    marginBottom: 14,
+    gap: 12,
   },
 
-  paidNoticeText: {
-    ...FONTS.labelMedium,
-    color: '#15803D',
+  paymentCheckboxPaid: {
+    backgroundColor: '#F0FDF4',
+  },
+
+  checkboxContainer: {
+    width: 30,
+    minHeight: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  paymentCheckboxContent: {
+    flex: 1,
+  },
+
+  paymentCheckboxTitle: {
+    ...FONTS.labelLarge,
+    color: COLORS.textPrimary,
+  },
+
+  paymentCheckboxDescription: {
+    ...FONTS.caption,
+    color: COLORS.textSecondary,
+    lineHeight: 20,
+    marginTop: 3,
+  },
+
+  handoverButton: {
+    marginTop: 0,
   },
 
   helper: {
