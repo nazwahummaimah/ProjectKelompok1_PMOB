@@ -21,6 +21,7 @@ import AdminPageLayout, {
 import AdminMetricCard from '../../components/molecules/AdminMetricCard';
 import AdminActionRow from '../../components/molecules/AdminActionRow';
 import AdminTransactionCard from '../../components/molecules/AdminTransactionCard';
+import AdminForecastCard from '../../components/organisms/AdminForecastCard';
 
 import {
   AdminTransaction,
@@ -247,6 +248,9 @@ export default function AdminDashboardScreen() {
           </Text>
         </View>
       </View>
+
+      {/* Forecasting 7 Hari */}
+      <AdminForecastCard />
 
       {/* Loading */}
       {loading && (
@@ -484,6 +488,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#E0F2FE',
     padding: SIZES.large,
     borderRadius: SIZES.radiusLarge,
+
+    // Jarak antara Welcome Card dan Forecasting Card.
+    marginBottom: 16,
   },
 
   welcomeIcon: {
