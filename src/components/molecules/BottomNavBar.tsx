@@ -1,3 +1,4 @@
+
 import React from 'react';
 import {
   View,
@@ -6,6 +7,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, FONTS } from '../../constants/theme';
 
 // Navigation types
@@ -133,6 +135,8 @@ const ADMIN_TABS: TabConfig<AdminTabType>[] = [
 ];
 
 const BottomNavBar: React.FC<BottomNavBarProps> = (props) => {
+  const insets = useSafeAreaInsets();
+
   const tabs =
     props.variant === 'user'
       ? USER_TABS
@@ -151,62 +155,78 @@ const BottomNavBar: React.FC<BottomNavBarProps> = (props) => {
   };
 
   return (
-    <View style={styles.navContainer}>
-      {tabs.map((tab) => {
-        const isActive = props.activeTab === tab.name;
-        const tabLabel = tab.label ?? tab.name;
+    <View
+      style={[
+        styles.safeAreaContainer,
+        { paddingBottom: insets.bottom },
+      ]}
+    >
+      <View style={styles.navContainer}>
+        {tabs.map((tab) => {
+          const isActive = props.activeTab === tab.name;
+          const tabLabel = tab.label ?? tab.name;
 
-        return (
-          <TouchableOpacity
-            key={tab.name}
-            style={[
-              styles.tabItem,
-              isActive && styles.activeTabItem,
-            ]}
-            activeOpacity={0.7}
-            onPress={() => handlePress(tab.name)}
-            hitSlop={{
-              top: 8,
-              bottom: 8,
-              left: 4,
-              right: 4,
-            }}
-            accessibilityRole="button"
-            accessibilityState={{ selected: isActive }}
-            accessibilityLabel={tabLabel}
-          >
-            <Ionicons
-              name={isActive ? tab.activeIcon : tab.icon}
-              size={22}
-              color={
-                isActive
-                  ? COLORS.primaryActive
-                  : COLORS.textSecondaryStrong
-              }
-            />
-
-            <Text
+          return (
+            <TouchableOpacity
+              key={tab.name}
               style={[
-                styles.tabLabel,
-                {
-                  color: isActive
-                    ? COLORS.primaryActive
-                    : COLORS.textSecondaryStrong,
-                },
-                isActive && styles.activeTabLabel,
+                styles.tabItem,
+                isActive && styles.activeTabItem,
               ]}
-              numberOfLines={1}
+              activeOpacity={0.7}
+              onPress={() => handlePress(tab.name)}
+              hitSlop={{
+                top: 8,
+                bottom: 8,
+                left: 4,
+                right: 4,
+              }}
+              accessibilityRole="button"
+              accessibilityState={{
+                selected: isActive,
+              }}
+              accessibilityLabel={tabLabel}
             >
-              {tabLabel}
-            </Text>
-          </TouchableOpacity>
-        );
-      })}
+              <Ionicons
+                name={isActive ? tab.activeIcon : tab.icon}
+                size={22}
+                color={
+                  isActive
+                    ? COLORS.primaryActive
+                    : COLORS.textSecondaryStrong
+                }
+              />
+
+              <Text
+                style={[
+                  styles.tabLabel,
+                  {
+                    color: isActive
+                      ? COLORS.primaryActive
+                      : COLORS.textSecondaryStrong,
+                  },
+                  isActive && styles.activeTabLabel,
+                ]}
+                numberOfLines={1}
+              >
+                {tabLabel}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
+  // Area aman bawah perangkat Android
+  safeAreaContainer: {
+    width: '100%',
+    backgroundColor: COLORS.surface,
+  },
+
+  // Navbar utama
   navContainer: {
     flexDirection: 'row',
     height: 68,
@@ -216,14 +236,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-around',
     alignItems: 'center',
     paddingHorizontal: 8,
-    elevation: 8,
-    shadowColor: '#000000',
-    shadowOffset: {
-      width: 0,
-      height: -2,
-    },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
   },
 
   tabItem: {

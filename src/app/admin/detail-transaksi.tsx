@@ -1,28 +1,21 @@
 import React, { useCallback, useState } from 'react';
-
 import {
   ActivityIndicator,
   Alert,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-
 import { Ionicons } from '@expo/vector-icons';
-
-import {
-  useFocusEffect,
-  useLocalSearchParams,
-} from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import AdminPageLayout, {
   adminUi,
 } from '../../components/organisms/AdminPageLayout';
-
 import AdminStatusBadge from '../../components/molecules/AdminStatusBadge';
-
 import { useAdmin } from '../../context/AdminContext';
 
 import {
@@ -30,9 +23,7 @@ import {
   updatePaymentStatus,
 } from '../../services/transactionService';
 
-import {
-  confirmRentalHandover,
-} from '../../services/rentalHandoverService';
+import { confirmRentalHandover } from '../../services/rentalHandoverService';
 
 import {
   completeRentalReturn,
@@ -48,12 +39,7 @@ import type {
 } from '../../services/rentalReturnService';
 
 import { formatRupiah } from '../../constants/adminDemo';
-
-import {
-  COLORS,
-  FONTS,
-  SIZES,
-} from '../../constants/theme';
+import { COLORS, FONTS, SIZES } from '../../constants/theme';
 
 type ReturnFormState = {
   condition: RentalReturnCondition | null;
@@ -68,12 +54,8 @@ const RETURN_CONDITIONS: RentalReturnCondition[] = [
 
 export default function AdminTransactionDetailScreen() {
   const params = useLocalSearchParams<{ id?: string }>();
+  const id = Array.isArray(params.id) ? params.id[0] : params.id;
 
-  const id = Array.isArray(params.id)
-    ? params.id[0]
-    : params.id;
-
-  // Sinkronisasi data operasional Admin.
   const { refreshData } = useAdmin();
 
   const [transaction, setTransaction] =
@@ -92,9 +74,9 @@ export default function AdminTransactionDetailScreen() {
     Record<string, ReturnFormState>
   >({});
 
-  // -----------------------------------------
+  // =========================================
   // LOAD DETAIL TRANSAKSI
-  // -----------------------------------------
+  // =========================================
 
   const loadTransaction = useCallback(async () => {
     if (!id) {
@@ -136,6 +118,8 @@ export default function AdminTransactionDetailScreen() {
         setReturnNotes(result.return_notes ?? '');
       }
     } catch (err) {
+      console.error('Load transaction detail error:', err);
+
       setError(
         err instanceof Error
           ? err.message
@@ -148,13 +132,14 @@ export default function AdminTransactionDetailScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      setLoading(true);
       void loadTransaction();
     }, [loadTransaction])
   );
 
-  // -----------------------------------------
+  // =========================================
   // PEMBAYARAN
-  // -----------------------------------------
+  // =========================================
 
   const handleMarkPaid = async () => {
     if (!transaction || savingPayment) return;
@@ -165,6 +150,7 @@ export default function AdminTransactionDetailScreen() {
       await updatePaymentStatus(transaction.id, 'Lunas');
 
       await loadTransaction();
+      await refreshData();
 
       Alert.alert(
         'Pembayaran Berhasil',
@@ -173,9 +159,7 @@ export default function AdminTransactionDetailScreen() {
     } catch (err) {
       Alert.alert(
         'Gagal Memperbarui Pembayaran',
-        err instanceof Error
-          ? err.message
-          : 'Terjadi kesalahan.'
+        err instanceof Error ? err.message : 'Terjadi kesalahan.'
       );
     } finally {
       setSavingPayment(false);
@@ -184,7 +168,6 @@ export default function AdminTransactionDetailScreen() {
 
   const confirmPayment = () => {
     if (!transaction || savingPayment) return;
-
     if (transaction.payment_status === 'Lunas') return;
 
     Alert.alert(
@@ -205,19 +188,17 @@ export default function AdminTransactionDetailScreen() {
     );
   };
 
-  // -----------------------------------------
+  // =========================================
   // SERAH TERIMA
-  // -----------------------------------------
+  // =========================================
 
   const handleHandover = async () => {
     if (!transaction || processingHandover) return;
 
-    // Pembayaran wajib Lunas sebelum sepeda diserahkan dan
-    // status penyewaan berubah menjadi Sedang Berlangsung.
     if (transaction.payment_status !== 'Lunas') {
       Alert.alert(
         'Pembayaran Belum Lunas',
-        'Selesaikan dan konfirmasi pembayaran terlebih dahulu sebelum melakukan serah terima sepeda.'
+        'Konfirmasi pembayaran terlebih dahulu sebelum melakukan serah terima sepeda.'
       );
       return;
     }
@@ -254,7 +235,7 @@ export default function AdminTransactionDetailScreen() {
     if (transaction.payment_status !== 'Lunas') {
       Alert.alert(
         'Pembayaran Belum Lunas',
-        'Konfirmasi pembayaran menjadi Lunas terlebih dahulu sebelum melakukan serah terima sepeda.'
+        'Konfirmasi pembayaran menjadi Lunas terlebih dahulu.'
       );
       return;
     }
@@ -285,9 +266,9 @@ export default function AdminTransactionDetailScreen() {
     );
   };
 
-  // -----------------------------------------
+  // =========================================
   // FORM PENGEMBALIAN
-  // -----------------------------------------
+  // =========================================
 
   const setBikeCondition = (
     bikeId: string,
@@ -302,10 +283,7 @@ export default function AdminTransactionDetailScreen() {
     }));
   };
 
-  const setBikeReturnNote = (
-    bikeId: string,
-    note: string
-  ) => {
+  const setBikeReturnNote = (bikeId: string, note: string) => {
     setReturnForms((previous) => ({
       ...previous,
       [bikeId]: {
@@ -315,9 +293,9 @@ export default function AdminTransactionDetailScreen() {
     }));
   };
 
-  // -----------------------------------------
+  // =========================================
   // PROSES PENGEMBALIAN
-  // -----------------------------------------
+  // =========================================
 
   const handleReturn = async () => {
     if (!transaction || processingReturn) return;
@@ -356,24 +334,22 @@ export default function AdminTransactionDetailScreen() {
     try {
       setProcessingReturn(true);
 
-      // 1. Proses pengembalian melalui RPC Supabase.
-      // RPC juga membuat catatan maintenance untuk sepeda rusak.
+      // Parameter service:
+      // 1. transactionId
+      // 2. returnNotes
+      // 3. items
       await completeRentalReturn(
         transaction.id,
         returnNotes,
         items
       );
 
-      // 2. Refresh data AdminContext.
-      // Termasuk data sepeda, transaksi, dan maintenance.
       await refreshData();
-
-      // 3. Ambil kembali detail transaksi terbaru.
       await loadTransaction();
 
       Alert.alert(
         'Pengembalian Berhasil',
-        'Transaksi telah selesai. Status sepeda dan data perawatan telah diperbarui sesuai kondisi masing-masing unit.'
+        'Transaksi telah selesai. Status sepeda dan data perawatan telah diperbarui.'
       );
     } catch (err) {
       Alert.alert(
@@ -410,9 +386,9 @@ export default function AdminTransactionDetailScreen() {
     );
   };
 
-  // -----------------------------------------
+  // =========================================
   // LOADING
-  // -----------------------------------------
+  // =========================================
 
   if (loading) {
     return (
@@ -426,31 +402,29 @@ export default function AdminTransactionDetailScreen() {
             size="large"
             color={COLORS.secondaryDark}
           />
-
           <Text style={styles.stateText}>
-            Mengambil data transaksi...
+            Memuat detail transaksi...
           </Text>
         </View>
       </AdminPageLayout>
     );
   }
 
-  // -----------------------------------------
+  // =========================================
   // ERROR
-  // -----------------------------------------
+  // =========================================
 
   if (error || !transaction) {
     return (
       <AdminPageLayout
         title="Detail Transaksi"
-        subtitle="Informasi transaksi"
         showBack
       >
-        <View style={adminUi.card}>
+        <View style={styles.centerState}>
           <Ionicons
             name="alert-circle-outline"
-            size={36}
-            color="#DC2626"
+            size={42}
+            color={COLORS.error}
           />
 
           <Text style={styles.errorText}>
@@ -458,13 +432,13 @@ export default function AdminTransactionDetailScreen() {
           </Text>
 
           <TouchableOpacity
-            style={[adminUi.button, { marginTop: 16 }]}
+            style={styles.retryButton}
             onPress={() => {
               setLoading(true);
               void loadTransaction();
             }}
           >
-            <Text style={adminUi.buttonText}>
+            <Text style={styles.retryButtonText}>
               Coba Lagi
             </Text>
           </TouchableOpacity>
@@ -473,51 +447,71 @@ export default function AdminTransactionDetailScreen() {
     );
   }
 
+  // =========================================
+  // FORMAT TANGGAL
+  // =========================================
+
   const rentalDate = formatDateTime(transaction.rental_date);
   const estimatedEnd = formatDateTime(transaction.estimated_end);
 
   const actualReturn = transaction.actual_return_time
     ? formatDateTime(transaction.actual_return_time)
-    : null;
+    : '-';
+
+  // =========================================
+  // TAMPILAN UTAMA
+  // =========================================
 
   return (
     <AdminPageLayout
       title="Detail Transaksi"
       subtitle={transaction.transaction_code}
-      showBack>
+      showBack
+    >
       {/* IDENTITAS PELANGGAN */}
 
       <View style={styles.statusHeader}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.customerName}>{transaction.customer_name}</Text>
+          <Text style={styles.customerName}>
+            {transaction.customer_name}
+          </Text>
 
-          <Text style={styles.customerMeta}>{transaction.phone}</Text>
+          <Text style={styles.customerMeta}>
+            {transaction.phone}
+          </Text>
 
           <Text style={styles.customerMeta}>
             {transaction.customer_type}
-            {" · "}
-            {transaction.user_id ? "Akun terhubung" : "Pelanggan tamu"}
+            {' · '}
+            {transaction.user_id
+              ? 'Akun terhubung'
+              : 'Pelanggan tamu'}
           </Text>
         </View>
 
         <AdminStatusBadge status={transaction.status} />
       </View>
 
-      {/* DAFTAR SEPEDA */}
+      {/* UNIT YANG DISEWA */}
 
       <View style={adminUi.card}>
-        <Text style={styles.cardTitle}>Unit yang Disewa</Text>
+        <Text style={styles.cardTitle}>
+          Unit yang Disewa
+        </Text>
 
         {transaction.transaction_items.length === 0 ? (
           <Text style={styles.emptyText}>
-            Tidak ada unit pada transaksi ini.
+            Tidak ada sepeda dalam transaksi ini.
           </Text>
         ) : (
           transaction.transaction_items.map((item) => (
-            <View key={item.id} style={styles.unitRow}>
+            <View
+              key={item.id}
+              style={styles.unitRow}
+            >
               <View style={styles.unitIcon}>
                 <Ionicons
-                  name="bicycle"
+                  name="bicycle-outline"
                   size={20}
                   color={COLORS.secondaryDark}
                 />
@@ -525,12 +519,14 @@ export default function AdminTransactionDetailScreen() {
 
               <View style={{ flex: 1 }}>
                 <Text style={styles.unitName}>
-                  {item.bikes?.name ?? "Sepeda tidak ditemukan"}
+                  {item.bikes?.name ?? 'Sepeda tidak ditemukan'}
                 </Text>
 
                 <Text style={styles.meta}>
                   {item.bike_id}
-                  {item.bikes?.category ? ` · ${item.bikes.category}` : ""}
+                  {item.bikes?.category
+                    ? ` · ${item.bikes.category}`
+                    : ''}
                 </Text>
 
                 {item.return_condition ? (
@@ -540,12 +536,14 @@ export default function AdminTransactionDetailScreen() {
                 ) : null}
 
                 {item.return_note ? (
-                  <Text style={styles.meta}>Catatan: {item.return_note}</Text>
+                  <Text style={styles.meta}>
+                    Catatan: {item.return_note}
+                  </Text>
                 ) : null}
               </View>
 
               <AdminStatusBadge
-                status={item.bikes?.status ?? "Tidak diketahui"}
+                status={item.bikes?.status ?? 'Tidak diketahui'}
               />
             </View>
           ))
@@ -555,48 +553,61 @@ export default function AdminTransactionDetailScreen() {
       {/* RINCIAN PENYEWAAN */}
 
       <View style={adminUi.card}>
-        <Text style={styles.cardTitle}>Rincian Penyewaan</Text>
-
-        <Info label="Kode transaksi" value={transaction.transaction_code} />
-
-        <Info label="Tanggal dan waktu sewa" value={rentalDate} />
-
-        <Info label="Estimasi selesai" value={estimatedEnd} />
-
-        <Info label="Durasi" value={`${transaction.duration_hours} jam`} />
+        <Text style={styles.cardTitle}>
+          Rincian Penyewaan
+        </Text>
 
         <Info
-          label="Jumlah sepeda"
-          value={`${transaction.transaction_items.length} unit`}
+          label="Kode transaksi"
+          value={transaction.transaction_code}
         />
 
-        <Info label="Kategori pelanggan" value={transaction.customer_type} />
+        <Info
+          label="Tanggal dan waktu sewa"
+          value={rentalDate}
+        />
 
-        <Info label="Jenis hari" value={transaction.day_type} />
+        <Info
+          label="Estimasi selesai"
+          value={estimatedEnd}
+        />
+
+        <Info
+          label="Durasi"
+          value={`${transaction.duration_hours} jam`}
+        />
 
         <Info
           label="Tarif per jam"
           value={`${formatRupiah(Number(transaction.hourly_rate))}/unit`}
         />
 
-        <Info label="Jaminan" value={transaction.guarantee_type} last />
+        <Info
+          label="Metode pembayaran"
+          value={transaction.payment_method}
+          last
+        />
       </View>
 
       {/* PEMBAYARAN */}
 
       <View style={adminUi.card}>
-        <Text style={styles.cardTitle}>Pembayaran</Text>
-
-        <Info label="Metode pembayaran" value={transaction.payment_method} />
+        <Text style={styles.cardTitle}>
+          Informasi Pembayaran
+        </Text>
 
         <View style={styles.paymentRow}>
-          <Text style={styles.infoLabel}>Status pembayaran</Text>
+          <Text style={styles.infoLabel}>
+            Status pembayaran
+          </Text>
 
           <AdminStatusBadge status={transaction.payment_status} />
         </View>
 
         <View style={[adminUi.between, styles.totalRow]}>
-          <Text style={styles.totalLabel}>Total transaksi</Text>
+          <Text style={styles.totalLabel}>
+            Total pembayaran
+          </Text>
 
           <Text style={styles.totalValue}>
             {formatRupiah(Number(transaction.total))}
@@ -604,10 +615,10 @@ export default function AdminTransactionDetailScreen() {
         </View>
       </View>
 
-      {/* AKSI PEMBAYARAN */}
+      {/* AKSI PEMBAYARAN DAN SERAH TERIMA */}
 
       {transaction.status === 'Menunggu Serah Terima' ? (
-        <>
+        <View style={styles.handoverSection}>
           <TouchableOpacity
             style={[
               styles.paymentCheckbox,
@@ -683,7 +694,9 @@ export default function AdminTransactionDetailScreen() {
                   color={COLORS.textPrimary}
                 />
 
-                <Text style={adminUi.buttonText}>Konfirmasi Serah Terima</Text>
+                <Text style={adminUi.buttonText}>
+                  Konfirmasi Serah Terima
+                </Text>
               </>
             )}
           </TouchableOpacity>
@@ -698,9 +711,11 @@ export default function AdminTransactionDetailScreen() {
 
       {/* FORM PENGEMBALIAN */}
 
-      {transaction.status === "Sedang Berlangsung" ? (
+      {transaction.status === 'Sedang Berlangsung' ? (
         <View style={adminUi.card}>
-          <Text style={styles.cardTitle}>Proses Pengembalian Sepeda</Text>
+          <Text style={styles.cardTitle}>
+            Proses Pengembalian Sepeda
+          </Text>
 
           <Text style={styles.sectionDescription}>
             Periksa kondisi fisik setiap sepeda sebelum menyelesaikan transaksi.
@@ -710,14 +725,21 @@ export default function AdminTransactionDetailScreen() {
             const form = returnForms[item.bike_id];
 
             return (
-              <View key={item.id} style={styles.returnBikeCard}>
+              <View
+                key={item.id}
+                style={styles.returnBikeCard}
+              >
                 <Text style={styles.returnBikeTitle}>
                   {index + 1}. {item.bikes?.name ?? item.bike_id}
                 </Text>
 
-                <Text style={styles.meta}>Kode unit: {item.bike_id}</Text>
+                <Text style={styles.meta}>
+                  Kode unit: {item.bike_id}
+                </Text>
 
-                <Text style={styles.fieldLabel}>Kondisi sepeda</Text>
+                <Text style={styles.fieldLabel}>
+                  Kondisi sepeda
+                </Text>
 
                 <View style={styles.conditionOptions}>
                   {RETURN_CONDITIONS.map((condition) => {
@@ -733,12 +755,14 @@ export default function AdminTransactionDetailScreen() {
                         onPress={() => {
                           setBikeCondition(item.bike_id, condition);
                         }}
-                        disabled={processingReturn}>
+                        disabled={processingReturn}
+                      >
                         <Text
                           style={[
                             styles.conditionText,
                             selected && styles.conditionTextActive,
-                          ]}>
+                          ]}
+                        >
                           {condition}
                         </Text>
                       </TouchableOpacity>
@@ -751,7 +775,7 @@ export default function AdminTransactionDetailScreen() {
                 </Text>
 
                 <TextInput
-                  value={form?.note ?? ""}
+                  value={form?.note ?? ''}
                   onChangeText={(value) => {
                     setBikeReturnNote(item.bike_id, value);
                   }}
@@ -789,7 +813,8 @@ export default function AdminTransactionDetailScreen() {
           <TouchableOpacity
             style={adminUi.button}
             disabled={processingReturn}
-            onPress={confirmReturn}>
+            onPress={confirmReturn}
+          >
             {processingReturn ? (
               <ActivityIndicator color={COLORS.textPrimary} />
             ) : (
@@ -800,7 +825,9 @@ export default function AdminTransactionDetailScreen() {
                   color={COLORS.textPrimary}
                 />
 
-                <Text style={adminUi.buttonText}>Konfirmasi Pengembalian</Text>
+                <Text style={adminUi.buttonText}>
+                  Konfirmasi Pengembalian
+                </Text>
               </>
             )}
           </TouchableOpacity>
@@ -809,22 +836,33 @@ export default function AdminTransactionDetailScreen() {
 
       {/* INFORMASI PENGEMBALIAN SELESAI */}
 
-      {transaction.status === "Selesai" ? (
+      {transaction.status === 'Selesai' ? (
         <View style={adminUi.card}>
-          <Text style={styles.cardTitle}>Informasi Pengembalian</Text>
+          <Text style={styles.cardTitle}>
+            Informasi Pengembalian
+          </Text>
 
-          <Info label="Waktu pengembalian aktual" value={actualReturn ?? "-"} />
+          <Info
+            label="Waktu pengembalian aktual"
+            value={actualReturn}
+          />
 
           <Info
             label="Catatan umum pengembalian"
-            value={transaction.return_notes || "-"}
+            value={transaction.return_notes || '-'}
             last
           />
 
           <View style={styles.finished}>
-            <Ionicons name="checkmark-circle" size={20} color="#15803D" />
+            <Ionicons
+              name="checkmark-circle"
+              size={20}
+              color="#15803D"
+            />
 
-            <Text style={styles.finishedText}>Transaksi telah selesai.</Text>
+            <Text style={styles.finishedText}>
+              Transaksi telah selesai.
+            </Text>
           </View>
         </View>
       ) : null}
@@ -832,9 +870,9 @@ export default function AdminTransactionDetailScreen() {
   );
 }
 
-// -----------------------------------------
+// =============================================
 // KOMPONEN INFORMASI
-// -----------------------------------------
+// =============================================
 
 function Info({
   label,
@@ -863,9 +901,9 @@ function Info({
   );
 }
 
-// -----------------------------------------
+// =============================================
 // FORMAT TANGGAL
-// -----------------------------------------
+// =============================================
 
 function formatDateTime(value: string): string {
   const date = new Date(value);
@@ -887,16 +925,16 @@ function formatDateTime(value: string): string {
   );
 }
 
-// -----------------------------------------
+// =============================================
 // STYLES
-// -----------------------------------------
+// =============================================
 
 const styles = StyleSheet.create({
   centerState: {
     flex: 1,
     minHeight: 220,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 12,
   },
 
@@ -904,12 +942,16 @@ const styles = StyleSheet.create({
     gap: 12,
   },
 
-  confirmPaymentButton: {
-    backgroundColor: "#15803D",
+  retryButton: {
+    backgroundColor: COLORS.secondaryDark,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: SIZES.radiusMedium,
   },
 
-  confirmPaymentButtonText: {
-    color: "#FFFFFF",
+  retryButtonText: {
+    ...FONTS.labelMedium,
+    color: '#FFFFFF',
   },
 
   stateText: {
@@ -919,16 +961,16 @@ const styles = StyleSheet.create({
 
   errorText: {
     ...FONTS.body,
-    color: "#DC2626",
-    textAlign: "center",
+    color: COLORS.error,
+    textAlign: 'center',
     marginTop: 10,
   },
 
   statusHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    backgroundColor: "#E0F2FE",
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#E0F2FE',
     padding: SIZES.large,
     borderRadius: SIZES.radiusLarge,
     marginBottom: SIZES.medium,
@@ -960,8 +1002,8 @@ const styles = StyleSheet.create({
   },
 
   unitRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingVertical: 9,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
@@ -972,9 +1014,9 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: "#E0F2FE",
-    alignItems: "center",
-    justifyContent: "center",
+    backgroundColor: '#E0F2FE',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   unitName: {
@@ -992,13 +1034,13 @@ const styles = StyleSheet.create({
     ...FONTS.caption,
     color: COLORS.secondaryDark,
     marginTop: 4,
-    fontWeight: "600",
+    fontWeight: '600',
   },
 
   emptyText: {
     ...FONTS.body,
     color: COLORS.textSecondary,
-    textAlign: "center",
+    textAlign: 'center',
     paddingVertical: 12,
   },
 
@@ -1016,14 +1058,14 @@ const styles = StyleSheet.create({
   infoValue: {
     ...FONTS.body,
     color: COLORS.textPrimary,
-    fontWeight: "600",
+    fontWeight: '600',
     marginTop: 3,
   },
 
   paymentRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     paddingVertical: 10,
   },
 
@@ -1114,8 +1156,8 @@ const styles = StyleSheet.create({
   },
 
   conditionOptions: {
-    flexDirection: "row",
-    flexWrap: "wrap",
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 7,
   },
 
@@ -1125,18 +1167,18 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 11,
     paddingVertical: 9,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: '#FFFFFF',
   },
 
   conditionButtonActive: {
     borderColor: COLORS.secondaryDark,
-    backgroundColor: "#E0F2FE",
+    backgroundColor: '#E0F2FE',
   },
 
   conditionText: {
     ...FONTS.caption,
     color: COLORS.textSecondary,
-    fontWeight: "600",
+    fontWeight: '600',
   },
 
   conditionTextActive: {
@@ -1151,7 +1193,7 @@ const styles = StyleSheet.create({
     minHeight: 75,
     color: COLORS.textPrimary,
     ...FONTS.body,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: '#FFFFFF',
   },
 
   returnInfo: {
@@ -1165,16 +1207,16 @@ const styles = StyleSheet.create({
   finished: {
     padding: 14,
     borderRadius: 12,
-    backgroundColor: "#DCFCE7",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
+    backgroundColor: '#DCFCE7',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 8,
     marginTop: 15,
   },
 
   finishedText: {
     ...FONTS.labelMedium,
-    color: "#15803D",
+    color: '#15803D',
   },
 });
