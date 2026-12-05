@@ -248,6 +248,16 @@ export function AuthProvider({
 
       const userProfile = await fetchProfile(data.user.id);
 
+      // DEBUG SEMENTARA:
+      // Cetak access token hanya untuk akun Admin dan hanya pada mode development.
+      // HAPUS blok ini setelah pengujian endpoint Swagger selesai.
+      if (__DEV__ && userProfile.role === 'admin') {
+        console.log(
+          '[ADMIN ACCESS TOKEN - TEMPORARY]',
+          data.session.access_token,
+        );
+      }
+
       setSession(data.session);
       setUser(data.user);
       setProfile(userProfile);
