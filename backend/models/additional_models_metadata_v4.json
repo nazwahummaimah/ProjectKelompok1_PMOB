@@ -1,0 +1,54 @@
+{
+  "project": "Jamal Jepret",
+  "version": "4.0-additional-targets",
+  "scikit_learn_version": "1.8.0",
+  "forecast_horizon_days": 7,
+  "targets": [
+    "peak_rental_hours",
+    "bike_category_demand"
+  ],
+  "data_start": "2026-10-17",
+  "data_end": "2026-12-04",
+  "category_data_rules": {
+    "manual_csv_folding_blank": "interpreted_as_zero per outlet convention confirmed by user",
+    "manual_csv_mountain_blank": "inferred as bike_count minus folding_bike_count only when both are known",
+    "supabase_category_missing": "kept missing; not imputed as zero",
+    "incomplete_category_dates": "excluded from category-demand training and evaluation"
+  },
+  "missing_calendar_dates": "kept as NaN, not zero",
+  "limitations": [
+    "Short historical period and missing calendar dates limit model reliability.",
+    "Forecasts are experimental estimates and require continued monitoring.",
+    "Peak-hour and category forecasts are separate from v3 revenue and transaction models."
+  ],
+  "backtest_metrics": {
+    "peak_rental_hours": [
+      {
+        "algorithm": "Gradient Boosting",
+        "MAE": 0.742614014936079,
+        "RMSE": 1.3733219038172535,
+        "evaluated_points": 420
+      },
+      {
+        "algorithm": "Naive",
+        "MAE": 0.7904761904761904,
+        "RMSE": 1.794170454290121,
+        "evaluated_points": 420
+      }
+    ],
+    "bike_category_demand": [
+      {
+        "algorithm": "Gradient Boosting",
+        "MAE": 9.369046715734587,
+        "RMSE": 18.14584265908553,
+        "evaluated_points": 34
+      },
+      {
+        "algorithm": "Naive",
+        "MAE": 13.0,
+        "RMSE": 24.967037092463947,
+        "evaluated_points": 34
+      }
+    ]
+  }
+}
