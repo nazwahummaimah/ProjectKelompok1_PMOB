@@ -1,0 +1,34 @@
+{
+  "project": "Jamal Jepret",
+  "model_family": "GradientBoostingRegressor",
+  "targets": [
+    "revenue_realized_idr",
+    "transaction_count"
+  ],
+  "forecast_horizon_days": 7,
+  "training_rows": {
+    "revenue_realized_idr": 24,
+    "transaction_count": 24
+  },
+  "training_date_start": "2026-10-17",
+  "training_date_end": "2026-12-04",
+  "sklearn_version": "1.8.0",
+  "feature_columns": [
+    "lag_1",
+    "lag_2",
+    "lag_3",
+    "lag_7",
+    "lag_14",
+    "rolling_mean_3",
+    "rolling_mean_7",
+    "dayofweek",
+    "day",
+    "month",
+    "is_weekend"
+  ],
+  "target_definition": {
+    "revenue_realized_idr": "Daily sum of revenue_realized_idr. Supabase transactions are included only when payment_status is Lunas.",
+    "transaction_count": "Daily count of unique transaction IDs regardless of payment status."
+  },
+  "data_note": "Historical manual CSV values are treated as realized revenue because per-transaction payment status is unavailable. Missing calendar dates remain NaN during training."
+}
