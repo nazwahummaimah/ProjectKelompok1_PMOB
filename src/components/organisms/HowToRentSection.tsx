@@ -13,7 +13,7 @@ const STEPS = [
   {
     num: '2',
     title: 'Datang ke lokasi',
-    desc: 'Kunjungi pos rental Mas Joko (Stasiun Tugu, Malioboro, Titik Nol).',
+    desc: 'Kunjungi pos rental Jamal_Jepret (Jl. Yudhasari 2, Sunyaragi, Kota Cirebon).',
   },
   {
     num: '3',
@@ -23,7 +23,7 @@ const STEPS = [
   {
     num: '4',
     title: 'Gunakan sepeda',
-    desc: 'Mulai bersepeda keliling kota Jogja dengan nyaman dan aman.',
+    desc: 'Mulai bersepeda keliling kota Cirebon dengan nyaman dan aman.',
   },
 ];
 
