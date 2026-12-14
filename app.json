@@ -1,6 +1,7 @@
+
 {
   "expo": {
-    "name": "kelompok-1",
+    "name": "Jamal Jepret",
     "slug": "kelompok-1",
     "owner": "jamal_jepret",
     "version": "1.0.0",
@@ -9,13 +10,13 @@
     "scheme": "kelompok1",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/images/icon.png"
     },
     "android": {
       "package": "com.jamaljepret.app",
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#F0F9FF",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
